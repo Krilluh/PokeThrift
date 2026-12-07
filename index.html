@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PokeVault">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1115">
+<title>PokeVault</title>
+<style>
+  :root{color-scheme:dark;--bg:#0f1115;--card:#1a1d24;--line:#2a2e38;--txt:#eef0f4;--mut:#8b93a3;--acc:#ffcb05;--acc2:#3b6fe0}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  body{padding:env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom))}
+  header{padding:14px 16px 6px;display:flex;justify-content:space-between;align-items:center}
+  h1{margin:0;font-size:22px}
+  .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg button{background:none;border:0;color:var(--mut);padding:8px 14px;font-size:14px;font-weight:600}
+  .seg button.on{background:var(--acc);color:#000}
+  main{padding:8px 16px}
+  .btn{display:block;width:100%;border:0;border-radius:14px;padding:16px;font-size:17px;font-weight:700;background:var(--acc);color:#000;text-align:center}
+  .btn.sec{background:var(--card);color:var(--txt);border:1px solid var(--line)}
+  .btn.sm{display:inline-block;width:auto;padding:10px 16px;font-size:15px;border-radius:10px}
+  input[type=text],input[type=search]{width:100%;background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:13px;font-size:16px}
+  .row{display:flex;gap:8px;margin:10px 0}
+  .row>*{flex:1}
+  .row>.num{flex:0 0 90px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .chip{background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:999px;padding:6px 12px;font-size:14px}
+  .status{color:var(--mut);font-size:14px;margin:8px 0;min-height:20px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .grid .it{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px;text-align:center;font-size:12px}
+  .grid img{width:100%;aspect-ratio:5/7;object-fit:contain;border-radius:6px;background:#111}
+  .grid .ph{aspect-ratio:5/7;display:flex;align-items:center;justify-content:center;color:var(--mut);background:#111;border-radius:6px}
+  .list .li{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px;align-items:center}
+  .list img{width:56px;aspect-ratio:5/7;object-fit:contain;border-radius:6px;background:#111}
+  .li .meta{flex:1;min-width:0}
+  .li .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .li .sub{color:var(--mut);font-size:13px}
+  .li .pr{color:var(--acc);font-weight:700}
+  .qty{display:flex;align-items:center;gap:8px}
+  .qty button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--txt);font-size:18px}
+  .total{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  .total b{font-size:26px;color:var(--acc)}
+  nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(26,29,36,.96);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  nav button{flex:1;background:none;border:0;color:var(--mut);padding:14px 0;font-size:14px;font-weight:600}
+  nav button.on{color:var(--acc)}
+  .sheet{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(110%);transition:transform .2s;z-index:5;max-height:85vh;overflow:auto}
+  .sheet.open{transform:none}
+  .sheet .top{display:flex;gap:14px}
+  .sheet img{width:120px;aspect-ratio:5/7;object-fit:contain;border-radius:8px;background:#111}
+  .sheet .pr{font-size:24px;font-weight:800;color:var(--acc);margin:6px 0}
+  .empty{color:var(--mut);text-align:center;padding:40px 0}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>PokeVault</h1>
+  <div class="seg" id="langSeg">
+    <button data-l="en" class="on">EN</button>
+    <button data-l="ja">日本語</button>
+  </div>
+</header>
+
+<main>
+  <!-- SCAN TAB -->
+  <section id="tab-scan">
+    <input id="file" type="file" accept="image/*" capture="environment" class="hide">
+    <button class="btn" id="scanBtn">📷 Scan a card</button>
+    <div class="status" id="status"></div>
+    <div class="chips" id="chips"></div>
+    <div class="row">
+      <input type="search" id="q" placeholder="Card name" autocomplete="off" autocapitalize="off">
+      <input type="text" id="num" class="num" placeholder="No." inputmode="numeric">
+    </div>
+    <button class="btn sec" id="searchBtn">Search</button>
+    <div class="grid" id="results"></div>
+  </section>
+
+  <!-- COLLECTION TAB -->
+  <section id="tab-coll" class="hide">
+    <div class="total" id="total"></div>
+    <div class="row">
+      <button class="btn sec sm" id="refreshBtn">↻ Refresh prices</button>
+      <button class="btn sec sm" id="exportBtn">Export CSV</button>
+    </div>
+    <div class="status" id="collStatus"></div>
+    <div class="list" id="list"></div>
+  </section>
+</main>
+
+<div class="sheet" id="sheet">
+  <div class="top">
+    <img id="sImg" alt="">
+    <div>
+      <div id="sName" style="font-weight:800;font-size:18px"></div>
+      <div id="sSet" class="sub" style="color:var(--mut);font-size:14px"></div>
+      <div class="pr" id="sPrice"></div>
+      <div id="sNote" style="color:var(--mut);font-size:12px"></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <button class="btn sec" id="sCancel">Cancel</button>
+    <button class="btn" id="sAdd">Add to collection</button>
+  </div>
+</div>
+
+<nav>
+  <button id="navScan" class="on">Scan</button>
+  <button id="navColl">Collection</button>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+const API = 'https://api.tcgdex.net/v2';
+let lang = 'en';
+let current = null; // card currently shown in the sheet
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(){ try { return JSON.parse(localStorage.getItem('pokevault') || '[]'); } catch { return []; } },
+  set(v){ try { localStorage.setItem('pokevault', JSON.stringify(v)); } catch {} }
+};
+
+/* ---------- helpers ---------- */
+function extractPrice(card){
+  const p = card.pricing || {};
+  const tcp = p.tcgplayer || {};
+  for (const v of ['normal','holofoil','reverse-holofoil','1st-edition','unlimited']){
+    if (tcp[v] && tcp[v].marketPrice != null) return {price:+tcp[v].marketPrice, cur:'USD'};
+  }
+  const cm = p.cardmarket || {};
+  for (const k of ['trend','avg','low']){
+    if (cm[k] != null) return {price:+cm[k], cur:'EUR'};
+  }
+  return {price:null, cur:null};
+}
+const money = (n, cur) => n == null ? 'n/a' : new Intl.NumberFormat('en-US',{style:'currency',currency:cur}).format(n);
+const imgUrl = (c, q='low') => c.image ? `${c.image}/${q}.webp` : '';
+async function jget(path){
+  const r = await fetch(API + path);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+/* ---------- tabs + language ---------- */
+function showTab(t){
+  $('tab-scan').classList.toggle('hide', t !== 'scan');
+  $('tab-coll').classList.toggle('hide', t !== 'coll');
+  $('navScan').classList.toggle('on', t === 'scan');
+  $('navColl').classList.toggle('on', t === 'coll');
+  if (t === 'coll') renderColl();
+}
+$('navScan').onclick = () => showTab('scan');
+$('navColl').onclick = () => showTab('coll');
+$('langSeg').onclick = e => {
+  const l = e.target.dataset.l; if (!l) return;
+  lang = l;
+  [...$('langSeg').children].forEach(b => b.classList.toggle('on', b.dataset.l === l));
+  $('results').innerHTML = ''; $('chips').innerHTML = '';
+};
+
+/* ---------- scan (OCR) ---------- */
+$('scanBtn').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $('status').textContent = 'Preparing photo…';
+  $('chips').innerHTML = '';
+  try {
+    const canvas = await toCanvas(f, 1600);
+    const worker = await Tesseract.createWorker(lang === 'ja' ? 'jpn+eng' : 'eng', 1, {
+      logger: m => { if (m.status) $('status').textContent = `Reading card… ${m.status}${m.progress ? ' ' + Math.round(m.progress*100) + '%' : ''}`; }
+    });
+    const { data } = await worker.recognize(canvas);
+    await worker.terminate();
+
+    // collector number like 136/195
+    const m = data.text.match(/(\d{1,3})\s*\/\s*(\d{1,3})/);
+    if (m) $('num').value = String(parseInt(m[1], 10));
+
+    // candidate names: lines from the top part of the card
+    const h = canvas.height;
+    const lines = (data.lines || [])
+      .map(l => ({ t: clean(l.text), y: l.bbox.y0 }))
+      .filter(l => l.t.length > 1 && l.y < h * 0.3)
+      .sort((a, b) => a.y - b.y)
+      .slice(0, 6);
+    lines.forEach(l => {
+      const b = document.createElement('button');
+      b.className = 'chip'; b.textContent = l.t;
+      b.onclick = () => { $('q').value = l.t; doSearch(); };
+      $('chips').appendChild(b);
+    });
+    if (lines.length){ $('q').value = lines[0].t; $('status').textContent = 'Check the name below, tap a chip to change it.'; doSearch(); }
+    else $('status').textContent = 'Could not read the name. Type it in below.';
+  } catch (err) {
+    $('status').textContent = 'Scan failed: ' + err.message + '. You can still search by name.';
+  }
+  e.target.value = '';
+};
+function clean(s){
+  return s.replace(/\b(BASIC|STAGE\s*\d|HP|VMAX|VSTAR|V)\b/gi, ' ')
+          .replace(/[^\p{L}\s'.\-]/gu, ' ').replace(/\s+/g, ' ').trim();
+}
+function toCanvas(file, max){
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src); res(c);
+    };
+    img.onerror = () => rej(new Error('bad image'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+/* ---------- search ---------- */
+$('searchBtn').onclick = doSearch;
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
+async function doSearch(){
+  const name = $('q').value.trim(); if (!name) return;
+  const num = $('num').value.trim().replace(/^0+/, '');
+  $('status').textContent = 'Searching…'; $('results').innerHTML = '';
+  try {
+    let res = await jget(`/${lang}/cards?name=${encodeURIComponent(name)}`);
+    if (num){
+      const f = res.filter(c => String(c.localId).replace(/^0+/, '') === num);
+      if (f.length) res = f;
+    }
+    if (!res.length){ $('status').textContent = 'No matches. Try a shorter name.'; return; }
+    $('status').textContent = `${res.length} match${res.length > 1 ? 'es' : ''}${res.length > 30 ? ' (showing 30, add the card number to narrow)' : ''}. Tap yours.`;
+    res.slice(0, 30).forEach(c => {
+      const d = document.createElement('div'); d.className = 'it';
+      d.innerHTML = c.image ? `<img loading="lazy" src="${imgUrl(c)}" alt="">` : '<div class="ph">?</div>';
+      d.appendChild(Object.assign(document.createElement('div'), { textContent: `${c.name} #${c.localId}` }));
+      d.onclick = () => openCard(c.id);
+      $('results').appendChild(d);
+    });
+  } catch (err) { $('status').textContent = 'Search failed: ' + err.message; }
+}
+
+/* ---------- card sheet ---------- */
+async function openCard(id){
+  $('status').textContent = 'Loading card…';
+  try {
+    const card = await jget(`/${lang}/cards/${encodeURIComponent(id)}`);
+    const { price, cur } = extractPrice(card);
+    current = { id: card.id, lang, name: card.name, set: (card.set && card.set.name) || '', image: imgUrl(card), qty: 1, price, cur };
+    $('sImg').src = imgUrl(card, 'high') || '';
+    $('sName').textContent = card.name;
+    $('sSet').textContent = `${current.set} · #${card.localId}${card.rarity ? ' · ' + card.rarity : ''}`;
+    $('sPrice').textContent = money(price, cur);
+    $('sNote').textContent = price == null ? 'No price data for this card in this source.' : (cur === 'USD' ? 'TCGplayer market price' : 'Cardmarket trend price');
+    $('sheet').classList.add('open');
+    $('status').textContent = '';
+  } catch (err) { $('status').textContent = 'Could not load card: ' + err.message; }
+}
+$('sCancel').onclick = () => $('sheet').classList.remove('open');
+$('sAdd').onclick = () => {
+  if (!current) return;
+  const all = store.get();
+  const ex = all.find(c => c.id === current.id && c.lang === current.lang);
+  if (ex){ ex.qty += 1; ex.price = current.price; ex.cur = current.cur; } else all.push(current);
+  store.set(all);
+  $('sheet').classList.remove('open');
+  $('status').textContent = `Added ${current.name}. Scan the next one!`;
+};
+
+/* ---------- collection ---------- */
+function renderColl(){
+  const all = store.get();
+  const totals = {};
+  all.forEach(c => { if (c.price != null) totals[c.cur] = (totals[c.cur] || 0) + c.price * c.qty; });
+  const count = all.reduce((n, c) => n + c.qty, 0);
+  const tStr = Object.keys(totals).length ? Object.entries(totals).map(([cur, v]) => `<b>${money(v, cur)}</b>`).join(' + ') : '<b>$0.00</b>';
+  $('total').innerHTML = `${tStr}<div style="color:var(--mut);font-size:14px">${count} card${count === 1 ? '' : 's'} · ${all.length} unique</div>`;
+  const list = $('list'); list.innerHTML = '';
+  if (!all.length){ list.innerHTML = '<div class="empty">No cards yet. Scan your first one.</div>'; return; }
+  all.forEach((c, i) => {
+    const d = document.createElement('div'); d.className = 'li';
+    d.innerHTML = `${c.image ? `<img src="${c.image}" alt="">` : ''}
+      <div class="meta"><div class="nm"></div><div class="sub"></div><div class="pr">${money(c.price, c.cur)}</div></div>
+      <div class="qty"><button data-d="-1">−</button><span>${c.qty}</span><button data-d="1">+</button></div>`;
+    d.querySelector('.nm').textContent = c.name;
+    d.querySelector('.sub').textContent = `${c.set} · ${c.lang.toUpperCase()}`;
+    d.querySelectorAll('.qty button').forEach(b => b.onclick = () => {
+      const arr = store.get(); arr[i].qty += +b.dataset.d;
+      if (arr[i].qty <= 0) arr.splice(i, 1);
+      store.set(arr); renderColl();
+    });
+    list.appendChild(d);
+  });
+}
+$('refreshBtn').onclick = async () => {
+  const all = store.get(); let n = 0;
+  for (const c of all){
+    $('collStatus').textContent = `Refreshing ${++n}/${all.length}…`;
+    try {
+      const card = await jget(`/${c.lang}/cards/${encodeURIComponent(c.id)}`);
+      const { price, cur } = extractPrice(card);
+      c.price = price; c.cur = cur;
+    } catch {}
+  }
+  store.set(all); $('collStatus').textContent = 'Prices updated.'; renderColl();
+};
+$('exportBtn').onclick = async () => {
+  const rows = [['id','lang','name','set','qty','price','currency'],
+    ...store.get().map(c => [c.id, c.lang, c.name, c.set, c.qty, c.price ?? '', c.cur ?? ''])];
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+  try { await navigator.clipboard.writeText(csv); $('collStatus').textContent = 'CSV copied. Paste it into Notes or a spreadsheet.'; }
+  catch { $('collStatus').textContent = 'Copy failed on this browser.'; }
+};
+renderColl();
+</script>
+</body>
+</html>
