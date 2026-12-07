@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PokeVault">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#070b1a">
+<title>PokeVault</title>
+<style>
+  :root{
+    color-scheme:dark;
+    --bg:#070b1a; --bg2:#0e1430; --card:#141b3d; --line:#26327a;
+    --txt:#f3f5ff; --mut:#9aa6d6;
+    --yel:#ffcb05; --red:#ee1515; --blue:#3b4cca;
+    --nav:calc(58px + env(safe-area-inset-bottom));
+    --top:env(safe-area-inset-top);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+    font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+    -webkit-user-select:none;user-select:none;overscroll-behavior:none}
+  .hide{display:none!important}
+  #app{position:fixed;inset:0}
+  section.view{position:absolute;left:0;right:0;top:0;bottom:var(--nav);overflow:hidden}
+
+  /* ---------- pokeball bits ---------- */
+  .ball{width:28px;height:28px;border-radius:50%;border:2px solid #fff;position:relative;flex:none;
+    background:linear-gradient(#ee1515 0 46%,#0b0e1a 46% 54%,#fff 54%)}
+  .ball::after{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:50%;
+    background:#fff;border:2px solid #0b0e1a;transform:translate(-50%,-50%)}
+
+  /* ---------- scan view ---------- */
+  #video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+  .topbar{position:absolute;left:0;right:0;top:0;padding:calc(var(--top) + 10px) 14px 26px;display:flex;
+    align-items:center;justify-content:space-between;z-index:3;
+    background:linear-gradient(rgba(7,11,26,.92),rgba(7,11,26,0))}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:.3px}
+  .brand span em{color:var(--yel);font-style:normal}
+  .seg{display:flex;background:rgba(20,27,61,.9);border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .seg button{background:none;border:0;color:var(--mut);padding:8px 14px;font-size:14px;font-weight:700}
+  .seg button.on{background:var(--yel);color:#111}
+  .tright{display:flex;align-items:center;gap:8px}
+  .flash{width:38px;height:38px;border-radius:50%;background:rgba(20,27,61,.9);border:1px solid var(--line);
+    color:var(--mut);font-size:18px;padding:0;line-height:1}
+  .flash.on{background:var(--yel);color:#111;border-color:var(--yel)}
+
+  #frame{position:absolute;left:50%;top:50%;transform:translate(-50%,-55%);
+    height:min(58dvh,calc(74vw * 1.4));aspect-ratio:5/7;border-radius:16px;z-index:2;
+    box-shadow:0 0 0 100vmax rgba(7,11,26,.62);pointer-events:none}
+  #frame i{position:absolute;width:34px;height:34px;border:4px solid var(--yel)}
+  #frame i:nth-child(1){left:-3px;top:-3px;border-right:0;border-bottom:0;border-top-left-radius:16px}
+  #frame i:nth-child(2){right:-3px;top:-3px;border-left:0;border-bottom:0;border-top-right-radius:16px}
+  #frame i:nth-child(3){left:-3px;bottom:-3px;border-right:0;border-top:0;border-bottom-left-radius:16px}
+  #frame i:nth-child(4){right:-3px;bottom:-3px;border-left:0;border-top:0;border-bottom-right-radius:16px}
+  #frame.busy i{border-color:var(--red)}
+  .hint{position:absolute;left:0;right:0;z-index:3;text-align:center;font-size:14px;font-weight:600;color:#fff;
+    top:calc(50% + min(29dvh,calc(37vw * 1.4)) - 6dvh);pointer-events:none}
+  .hint span{background:rgba(7,11,26,.78);border:1px solid var(--line);padding:6px 12px;border-radius:999px}
+  #camErr{position:absolute;left:24px;right:24px;top:40%;z-index:3;text-align:center;color:var(--mut);
+    background:rgba(20,27,61,.95);border:1px solid var(--line);border-radius:16px;padding:16px}
+
+  .controls{position:absolute;left:0;right:0;bottom:16px;z-index:3;display:flex;align-items:center;
+    justify-content:space-around;padding:0 20px}
+  .circ{width:52px;height:52px;border-radius:50%;background:rgba(20,27,61,.92);border:1px solid var(--line);
+    color:var(--txt);font-size:22px;display:flex;align-items:center;justify-content:center}
+  .circ:active{background:var(--blue)}
+  .shutter{width:78px;height:78px;border-radius:50%;border:4px solid #fff;position:relative;padding:0;
+    background:linear-gradient(#ee1515 0 46%,#0b0e1a 46% 54%,#fff 54%);box-shadow:0 4px 18px rgba(0,0,0,.5)}
+  .shutter::after{content:"";position:absolute;left:50%;top:50%;width:28px;height:28px;border-radius:50%;
+    background:#fff;border:5px solid #0b0e1a;transform:translate(-50%,-50%)}
+  .shutter:active{transform:scale(.92)}
+
+  /* ---------- results panel ---------- */
+  .panel{position:absolute;left:0;right:0;bottom:0;z-index:6;max-height:82%;display:flex;flex-direction:column;
+    background:rgba(10,14,35,.98);border-top:2px solid var(--yel);border-radius:22px 22px 0 0;
+    transform:translateY(105%);transition:transform .22s ease}
+  .panel.open{transform:none}
+  .panel .head{padding:10px 14px 6px;display:flex;align-items:center;gap:8px}
+  .panel .grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 0}
+  .panel .x{margin-left:auto;background:var(--card);border:1px solid var(--line);color:var(--txt);
+    width:34px;height:34px;border-radius:50%;font-size:18px}
+  #pStatus{flex:1;color:var(--mut);font-size:14px;min-height:20px}
+  .panel .inputs{display:flex;gap:8px;padding:0 14px 8px}
+  .panel input{background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:12px;
+    padding:11px 12px;font-size:16px;min-width:0;-webkit-user-select:text;user-select:text}
+  .panel input#pName{flex:1}
+  .panel input#pNum{width:96px}
+  .go{background:var(--yel);color:#111;border:0;border-radius:12px;padding:0 16px;font-weight:800;font-size:15px}
+  #pList{overflow:auto;padding:0 14px 14px;-webkit-overflow-scrolling:touch}
+  .res{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);
+    border-radius:14px;padding:8px;margin-bottom:8px}
+  .res:active{border-color:var(--yel)}
+  .res.best{border-color:var(--yel);box-shadow:0 0 0 1px var(--yel),0 0 18px rgba(255,203,5,.18)}
+  .res img{width:48px;aspect-ratio:5/7;object-fit:contain;border-radius:5px;background:#0a0e22;flex:none}
+  .res .ph{width:48px;aspect-ratio:5/7;border-radius:5px;background:#0a0e22;flex:none}
+  .res .m{flex:1;min-width:0}
+  .res .n{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .res .s{font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .res .p{color:var(--yel);font-weight:800;font-size:15px;flex:none}
+  .badge{display:inline-block;background:var(--red);color:#fff;font-size:11px;font-weight:800;border-radius:6px;
+    padding:1px 6px;margin-left:6px;vertical-align:1px}
+
+  /* ---------- collection view ---------- */
+  #collView{background:radial-gradient(120% 60% at 50% 0,#1a2260 0,var(--bg) 60%);display:flex;flex-direction:column}
+  #collHead{padding:calc(var(--top) + 12px) 16px 10px}
+  .total{background:linear-gradient(135deg,#1d2a8a,#141b3d 60%);border:1px solid var(--line);
+    border-radius:18px;padding:14px 16px;position:relative;overflow:hidden}
+  .total::after{content:"";position:absolute;right:-26px;top:-26px;width:110px;height:110px;border-radius:50%;
+    border:10px solid rgba(255,255,255,.07);background:linear-gradient(rgba(238,21,21,.14) 0 46%,transparent 46% 54%,rgba(255,255,255,.05) 54%)}
+  .total .lbl{color:var(--mut);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.8px}
+  .total .val{font-size:32px;font-weight:900;color:var(--yel);line-height:1.15}
+  .total .sub{color:var(--mut);font-size:14px}
+  .tools{display:flex;gap:8px;margin-top:10px}
+  .tools button{flex:1;background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:12px;
+    padding:11px;font-size:15px;font-weight:700}
+  #collStatus{color:var(--mut);font-size:13px;min-height:18px;padding:6px 2px 0}
+  #list{flex:1;overflow:auto;padding:0 16px 16px;-webkit-overflow-scrolling:touch}
+  .li{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:10px;margin-bottom:10px;align-items:center}
+  .li img{width:58px;aspect-ratio:5/7;object-fit:contain;border-radius:6px;background:#0a0e22;flex:none}
+  .li .m{flex:1;min-width:0}
+  .li .n{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .li .s{color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .li .p{color:var(--yel);font-weight:800}
+  .qty{display:flex;align-items:center;gap:8px;font-weight:800}
+  .qty button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--bg2);
+    color:var(--txt);font-size:18px;padding:0}
+  .empty{color:var(--mut);text-align:center;padding:50px 20px}
+  .ph{display:flex;align-items:center;justify-content:center;background:#0a0e22;border:1px dashed var(--line);
+    border-radius:6px;color:var(--mut);aspect-ratio:5/7;flex:none;font-size:22px}
+  .li .ph{width:58px}
+  .sheet .ph{width:132px;font-size:34px}
+  .li .p{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+
+  /* ---------- card sheet, toast, nav ---------- */
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#0c1130;border-top:2px solid var(--yel);
+    border-radius:22px 22px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));
+    transform:translateY(110%);transition:transform .22s ease;max-height:88dvh;overflow:auto}
+  .sheet.open{transform:none}
+  .sheet .top{display:flex;gap:14px}
+  .sheet img{width:132px;aspect-ratio:5/7;object-fit:contain;border-radius:8px;background:#0a0e22;flex:none}
+  .sheet .nm{font-weight:900;font-size:20px}
+  .sheet .st{color:var(--mut);font-size:14px;margin-top:2px}
+  .sheet .pr{font-size:28px;font-weight:900;color:var(--yel);margin:8px 0 2px}
+  .sheet .nt{color:var(--mut);font-size:12px}
+  .sheet .btns{display:flex;gap:10px;margin-top:16px}
+  .btn{flex:1;border:0;border-radius:14px;padding:15px;font-size:17px;font-weight:800;background:var(--yel);color:#111}
+  .btn.sec{background:var(--card);color:var(--txt);border:1px solid var(--line)}
+  .toast{position:fixed;left:50%;bottom:calc(var(--nav) + 100px);transform:translateX(-50%) translateY(20px);z-index:30;
+    background:var(--yel);color:#111;font-weight:800;padding:10px 16px;border-radius:18px;opacity:0;
+    transition:all .2s;pointer-events:none;max-width:88vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%)}
+  nav{position:absolute;left:0;right:0;bottom:0;height:var(--nav);display:flex;padding-bottom:env(safe-area-inset-bottom);
+    background:rgba(10,14,35,.98);border-top:1px solid var(--line);z-index:10}
+  nav button{flex:1;background:none;border:0;color:var(--mut);font-size:12px;font-weight:700;display:flex;
+    flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative}
+  nav button .ic{font-size:21px;line-height:1}
+  nav button.on{color:var(--yel)}
+  nav .cnt{position:absolute;top:5px;left:calc(50% + 8px);background:var(--red);color:#fff;font-size:11px;
+    border-radius:999px;padding:1px 6px;font-weight:800}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- SCAN -->
+  <section class="view" id="scanView">
+    <video id="video" playsinline muted autoplay></video>
+    <div class="topbar">
+      <div class="brand"><div class="ball"></div><span>Poke<em>Vault</em></span></div>
+      <div class="tright">
+        <button class="flash" id="flashBtn" aria-label="Flash">⚡</button>
+        <div class="seg" id="langSeg"><button data-l="en" class="on">EN</button><button data-l="ja">日本語</button></div>
+      </div>
+    </div>
+    <div id="frame"><i></i><i></i><i></i><i></i></div>
+    <div class="hint"><span id="hintTxt">Warming up scanner…</span></div>
+    <div id="camErr" class="hide"></div>
+    <div class="controls">
+      <button class="circ" id="upBtn" aria-label="Choose photo">🖼️</button>
+      <button class="shutter" id="shutter" aria-label="Scan card"></button>
+      <button class="circ" id="manBtn" aria-label="Search by name">🔍</button>
+    </div>
+    <input id="file" type="file" accept="image/*" class="hide">
+
+    <div class="panel" id="panel">
+      <div class="grab"></div>
+      <div class="head"><div id="pStatus"></div><button class="x" id="pClose">✕</button></div>
+      <div class="inputs">
+        <input id="pName" type="text" placeholder="Card name" autocomplete="off" autocapitalize="off" autocorrect="off">
+        <input id="pNum" type="text" placeholder="25/165" autocomplete="off">
+        <button class="go" id="pGo">Search</button>
+      </div>
+      <div id="pList"></div>
+    </div>
+  </section>
+
+  <!-- COLLECTION -->
+  <section class="view hide" id="collView">
+    <div id="collHead">
+      <div class="total" id="total"></div>
+      <div class="tools">
+        <button id="refreshBtn">↻ Refresh prices</button>
+        <button id="exportBtn">⬇ Export CSV</button>
+      </div>
+      <div id="collStatus"></div>
+    </div>
+    <div id="list"></div>
+  </section>
+
+  <nav>
+    <button id="navScan" class="on"><span class="ic">📷</span>Scan</button>
+    <button id="navColl"><span class="ic">🎴</span>Collection<span class="cnt hide" id="cnt">0</span></button>
+  </nav>
+</div>
+
+<div class="sheet" id="sheet">
+  <div class="top">
+    <div id="sImgWrap" style="flex:none"><img alt=""></div>
+    <div>
+      <div class="nm" id="sName"></div>
+      <div class="st" id="sSet"></div>
+      <div class="pr" id="sPrice"></div>
+      <div class="nt" id="sNote"></div>
+    </div>
+  </div>
+  <div class="btns">
+    <button class="btn sec" id="sCancel">Cancel</button>
+    <button class="btn" id="sAdd">Add to collection</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+const API = 'https://api.tcgdex.net/v2';
+const $ = id => document.getElementById(id);
+let lang = 'en', current = null, stream = null, tab = 'scan', busy = false;
+const video = $('video');
+
+/* ================= storage + helpers ================= */
+const store = {
+  get(){ try { return JSON.parse(localStorage.getItem('pokevault') || '[]'); } catch { return []; } },
+  set(v){ try { localStorage.setItem('pokevault', JSON.stringify(v)); } catch {} }
+};
+const money = (n, cur) => n == null ? 'n/a' : new Intl.NumberFormat('en-US', {style:'currency', currency:cur}).format(n);
+const imgUrl = (c, q = 'low') => c.image ? `${c.image}/${q}.webp` : '';
+async function jget(path){
+  const r = await fetch(API + path);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+function extractPrice(card){
+  const p = card.pricing || {};
+  const tcp = p.tcgplayer || {};
+  for (const v of ['normal','holofoil','reverse-holofoil','1st-edition','unlimited']){
+    if (tcp[v] && tcp[v].marketPrice != null) return {price:+tcp[v].marketPrice, cur:'USD'};
+  }
+  const cm = p.cardmarket || {};
+  for (const k of ['trend','avg','low']) if (cm[k] != null) return {price:+cm[k], cur:'EUR'};
+  return {price:null, cur:null};
+}
+let toastT;
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200);
+}
+function lev(a, b){
+  const m = a.length, n = b.length; if (!m) return n; if (!n) return m;
+  let prev = Array.from({length:n+1}, (_, i) => i);
+  for (let i = 1; i <= m; i++){
+    const cur = [i];
+    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j]+1, cur[j-1]+1, prev[j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[n];
+}
+const norm = s => (s || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+function sim(a, b){
+  a = norm(a); b = norm(b);
+  if (!a || !b) return 0;
+  if (b.includes(a) || a.includes(b)) return Math.max(0.8, 1 - Math.abs(a.length - b.length) / Math.max(a.length, b.length));
+  return 1 - lev(a, b) / Math.max(a.length, b.length);
+}
+
+/* home screen icon (pokeball) */
+(function(){
+  const c = document.createElement('canvas'); c.width = c.height = 180;
+  const x = c.getContext('2d');
+  x.fillStyle = '#070b1a'; x.fillRect(0,0,180,180);
+  x.save(); x.beginPath(); x.arc(90,90,62,0,Math.PI*2); x.clip();
+  x.fillStyle = '#ee1515'; x.fillRect(0,0,180,88);
+  x.fillStyle = '#fff'; x.fillRect(0,92,180,90);
+  x.fillStyle = '#0b0e1a'; x.fillRect(0,84,180,12); x.restore();
+  x.lineWidth = 6; x.strokeStyle = '#0b0e1a'; x.beginPath(); x.arc(90,90,62,0,Math.PI*2); x.stroke();
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(90,90,17,0,Math.PI*2); x.fill();
+  x.beginPath(); x.arc(90,90,17,0,Math.PI*2); x.stroke();
+  const l = document.createElement('link'); l.rel = 'apple-touch-icon'; l.href = c.toDataURL('image/png');
+  document.head.appendChild(l);
+})();
+
+/* ================= tabs + language ================= */
+function showTab(t){
+  tab = t;
+  $('scanView').classList.toggle('hide', t !== 'scan');
+  $('collView').classList.toggle('hide', t !== 'coll');
+  $('navScan').classList.toggle('on', t === 'scan');
+  $('navColl').classList.toggle('on', t === 'coll');
+  if (t === 'scan') startCam(); else { stopCam(); renderColl(); }
+}
+$('navScan').onclick = () => showTab('scan');
+$('navColl').onclick = () => showTab('coll');
+$('langSeg').onclick = e => {
+  const l = e.target.dataset.l; if (!l) return;
+  lang = l;
+  [...$('langSeg').children].forEach(b => b.classList.toggle('on', b.dataset.l === l));
+  $('pList').innerHTML = ''; setP('');
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopCam(); else if (tab === 'scan' && !$('panel').classList.contains('open')) startCam();
+});
+
+/* ================= camera ================= */
+async function startCam(){
+  if (stream) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ showCamErr(); return; }
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}}, audio: false
+    });
+    video.srcObject = stream; await video.play();
+    $('camErr').classList.add('hide');
+  } catch(e){ stream = null; showCamErr(); }
+}
+function showCamErr(){
+  const e = $('camErr'); e.classList.remove('hide');
+  e.textContent = 'Camera is not available. Allow camera access for this site, or use the photo button or search by name.';
+}
+function stopCam(){
+  if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; }
+  torchOn = false; $('flashBtn').classList.remove('on');
+}
+let torchOn = false;
+async function setTorch(on){
+  const t = stream && stream.getVideoTracks()[0];
+  const caps = (t && t.getCapabilities) ? t.getCapabilities() : {};
+  if (!caps.torch){ toast('This phone does not give web apps flash access. Try the Control Center flashlight.'); return; }
+  try { await t.applyConstraints({advanced: [{torch: on}]}); torchOn = on; $('flashBtn').classList.toggle('on', on); }
+  catch { toast('Could not switch the flash'); }
+}
+$('flashBtn').onclick = () => setTorch(!torchOn);
+/* crop the card out of the live video using the on-screen frame */
+function frameCanvas(){
+  const vr = video.getBoundingClientRect(), fr = $('frame').getBoundingClientRect();
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const s = Math.max(vr.width / vw, vr.height / vh);
+  const ox = (vw * s - vr.width) / 2, oy = (vh * s - vr.height) / 2;
+  const sx = (fr.left - vr.left + ox) / s, sy = (fr.top - vr.top + oy) / s;
+  const sw = fr.width / s, sh = fr.height / s;
+  const c = document.createElement('canvas'); c.width = Math.round(sw); c.height = Math.round(sh);
+  c.getContext('2d').drawImage(video, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return c;
+}
+$('shutter').onclick = async () => {
+  if (busy) return;
+  if (!stream || !video.videoWidth){ $('file').click(); return; }
+  busy = true; $('frame').classList.add('busy');
+  const frames = [];
+  for (let i = 0; i < 3; i++){ frames.push(frameCanvas()); if (i < 2) await new Promise(r => setTimeout(r, 220)); }
+  video.pause(); runScan(frames);
+};
+$('upBtn').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f || busy) return;
+  try { runScan([await fileToCanvas(f, 1800)]); } catch { toast('Could not open that photo'); }
+};
+$('manBtn').onclick = () => { lastFeat = null; lastPhoto = null; openPanel(); setP('Type the card name (and number if you have it).'); $('pName').focus(); };
+function fileToCanvas(file, max){
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width*s); c.height = Math.round(img.height*s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); res(c);
+    };
+    img.onerror = rej; img.src = URL.createObjectURL(file);
+  });
+}
+
+/* ================= OCR ================= */
+const workers = {};
+async function getWorker(l){
+  const key = l === 'ja' ? 'jpn' : 'eng';
+  if (!workers[key]){
+    workers[key] = Tesseract.createWorker(key, 1, {
+      logger: m => {
+        if (m.status && /load|init/i.test(m.status) && !workers[key + '_ready'])
+          $('hintTxt').textContent = 'Warming up scanner… ' + (m.progress ? Math.round(m.progress * 100) + '%' : '');
+      }
+    }).then(w => { workers[key + '_ready'] = true; return w; });
+  }
+  return workers[key];
+}
+async function ocr(canvas, w, psm, whitelist){
+  await w.setParameters({tessedit_pageseg_mode: psm, tessedit_char_whitelist: whitelist || '', user_defined_dpi: '300'});
+  const { data } = await w.recognize(canvas);
+  return { text: (data.text || '').trim(), conf: data.confidence || 0 };
+}
+/* crop a region (fractions of the card), upscale, grayscale + stretch contrast, optional invert */
+function region(src, x, y, w, h, targetH, invert){
+  const sw = w * src.width, sh = h * src.height;
+  const scale = Math.max(1, Math.min(4, targetH / sh));
+  const c = document.createElement('canvas'); c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
+  const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, x * src.width, y * src.height, sw, sh, 0, 0, c.width, c.height);
+  const id = ctx.getImageData(0, 0, c.width, c.height), d = id.data, hist = new Uint32Array(256);
+  for (let i = 0; i < d.length; i += 4){ const g = (d[i]*.299 + d[i+1]*.587 + d[i+2]*.114) | 0; d[i] = g; hist[g]++; }
+  const total = c.width * c.height; let acc = 0, lo = 0, hi = 255;
+  for (let v = 0; v < 256; v++){ acc += hist[v]; if (acc >= total * .02){ lo = v; break; } }
+  acc = 0; for (let v = 255; v >= 0; v--){ acc += hist[v]; if (acc >= total * .02){ hi = v; break; } }
+  const span = Math.max(1, hi - lo);
+  for (let i = 0; i < d.length; i += 4){
+    let v = Math.max(0, Math.min(255, ((d[i] - lo) * 255 / span) | 0));
+    if (invert) v = 255 - v;
+    d[i] = d[i+1] = d[i+2] = v; d[i+3] = 255;
+  }
+  ctx.putImageData(id, 0, 0); return c;
+}
+async function readNumber(card){
+  const w = await getWorker('en');
+  const strips = [[.02,.88,.50,.11],[.48,.88,.50,.11],[.02,.86,.96,.13]];
+  for (const [x, y, wd, h] of strips){
+    for (const inv of [false, true]){
+      const r = await ocr(region(card, x, y, wd, h, 100, inv), w, '7', '0123456789/ ');
+      if (r.text) lastRaw = r.text.replace(/\s+/g, ' ').slice(0, 24);
+      const m = r.text.match(/(\d{1,3})\s*\/\s*(\d{2,3})/);
+      if (m){
+        const num = parseInt(m[1], 10), total = parseInt(m[2], 10);
+        if (num > 0 && total >= 10 && total <= 450) return {num: String(num), total};
+      }
+    }
+  }
+  return {num: '', total: ''};
+}
+/* read the number on up to 3 frames and keep the answer most frames agree on */
+async function voteNumber(frames){
+  const votes = {};
+  for (const f of frames){
+    const n = await readNumber(f);
+    if (!n.num) continue;
+    const k = n.num + '/' + n.total; votes[k] = (votes[k] || 0) + 1;
+    if (votes[k] >= 2) return n;
+  }
+  const top = Object.entries(votes).sort((a, b) => b[1] - a[1])[0];
+  if (!top) return {num: '', total: ''};
+  const [a, b] = top[0].split('/'); return {num: a, total: parseInt(b, 10)};
+}
+function cleanName(s){
+  if (lang === 'ja') return s.replace(/[^\p{L}\p{N}ー・]/gu, '');
+  return s.replace(/\n/g, ' ')
+    .replace(/\b(BASIC|STAGE\s*\d|HP|Evolves from)\b/gi, ' ')
+    .replace(/[^A-Za-z'.:\- ]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+async function readName(card){
+  const w = await getWorker(lang);
+  const wl = lang === 'ja' ? '' : "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'.:- ";
+  let best = {name: '', conf: 0, score: -1};
+  for (const inv of [false, true]){
+    const r = await ocr(region(card, .05, .02, .67, .12, 120, inv), w, '7', wl);
+    const name = cleanName(r.text);
+    const score = r.conf * Math.min(1, name.length / 4);
+    if (name.length >= 2 && score > best.score) best = {name, conf: r.conf, score};
+    if (best.score > 80) break;
+  }
+  return best;
+}
+
+/* ================= scan flow + identification ================= */
+function openPanel(){ $('panel').classList.add('open'); $('frame').classList.remove('busy'); }
+function closePanel(){
+  lastFeat = null; lastPhoto = null;
+  $('panel').classList.remove('open'); busy = false; $('frame').classList.remove('busy');
+  $('pList').innerHTML = ''; if (tab === 'scan'){ if (stream) video.play(); else startCam(); }
+}
+$('pClose').onclick = closePanel;
+function setP(t){ $('pStatus').textContent = t; }
+function parseNum(s){
+  const m = (s || '').match(/(\d{1,3})\s*\/\s*(\d{1,3})/);
+  if (m) return {num: String(parseInt(m[1], 10)), total: parseInt(m[2], 10)};
+  const d = (s || '').match(/\d{1,3}/);
+  return {num: d ? String(parseInt(d[0], 10)) : '', total: ''};
+}
+let lastFeat = null, lastPhoto = null;
+async function runScan(frames){
+  busy = true; $('frame').classList.add('busy'); openPanel(); $('pList').innerHTML = '';
+  $('pName').value = ''; $('pNum').value = '';
+  setP('Reading the card…');
+  let name = '', num = '', total = '';
+  try {
+    if (typeof Tesseract === 'undefined') throw new Error('scanner library did not load');
+    lastRaw = '';
+    const n = await voteNumber(frames); num = n.num; total = n.total;
+    let bestN = {name: '', conf: 0};
+    for (const f of frames.slice(0, 2)){ const r = await readName(f); if (r.conf > bestN.conf) bestN = r; }
+    if (bestN.conf >= 60 && bestN.name.length >= 3) name = bestN.name;   /* ignore low-confidence junk */
+    try { lastFeat = featOf(frames[0], frames[0].width, frames[0].height); } catch { lastFeat = null; }
+    lastPhoto = makeThumb(frames[0]);
+  } catch (e){ setP('Scan problem: ' + e.message + '. You can type the name below.'); busy = false; return; }
+  $('pName').value = name; $('pNum').value = num ? (total ? `${num}/${total}` : num) : '';
+  await identify(name, num, total, lastFeat);
+  busy = false;
+}
+$('pGo').onclick = () => { const n = parseNum($('pNum').value); identify($('pName').value.trim(), n.num, n.total, lastFeat); };
+$('pName').addEventListener('keydown', e => { if (e.key === 'Enter') $('pGo').click(); });
+
+const setCache = {};
+async function byNumber(num, total){
+  if (!setCache[lang]) setCache[lang] = await jget(`/${lang}/sets`);
+  const withCount = setCache[lang].filter(s => s.cardCount);
+  let sets = withCount.filter(s => s.cardCount.official === total);
+  if (sets.length < 4) sets = sets.concat(withCount.filter(s => s.cardCount.official !== total && s.cardCount.total === total));
+  sets = sets.slice(0, 14);
+  const pad = num.padStart(3, '0');
+  const ids = [...new Set([pad, num])];
+  const jobs = [];
+  sets.forEach(s => ids.forEach(i => jobs.push(jget(`/${lang}/cards/${encodeURIComponent(s.id + '-' + i)}`).catch(() => null))));
+  return (await Promise.all(jobs)).filter(c => c && c.id);
+}
+async function searchName(name){
+  const tries = [name, ...name.split(/\s+/).filter(w => w.length >= 4), name.slice(0, 4)];
+  for (const t of [...new Set(tries)]){
+    if (t.length < 2) continue;
+    try { const r = await jget(`/${lang}/cards?name=${encodeURIComponent(t)}`); if (r && r.length) return r; } catch {}
+  }
+  return [];
+}
+/* image with fallbacks: card art -> my own scan photo -> placeholder */
+function setImg(img, url, photo){
+  img.onerror = () => {
+    img.onerror = null;
+    if (photo && img.src !== photo){ img.src = photo; img.onerror = () => { const p = document.createElement('div'); p.className = 'ph'; p.textContent = '🎴'; img.replaceWith(p); }; }
+    else { const p = document.createElement('div'); p.className = 'ph'; p.textContent = '🎴'; img.replaceWith(p); }
+  };
+  const first = url || photo;
+  if (!first){ img.onerror(); return; }
+  img.src = first;
+}
+function makeThumb(src){
+  try {
+    const W = 150, H = 210, ar = W / H; let sw = src.width, sh = src.height, sx = 0, sy = 0;
+    if (sw / sh > ar){ const nw = sh * ar; sx = (sw - nw) / 2; sw = nw; } else { const nh = sw / ar; sy = (sh - nh) / 2; sh = nh; }
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    c.getContext('2d').drawImage(src, sx, sy, sw, sh, 0, 0, W, H);
+    return c.toDataURL('image/jpeg', .6);
+  } catch { return null; }
+}
+let lastRaw = '';
+function appendCustom(){
+  const b = document.createElement('button');
+  b.className = 'btn sec'; b.style.cssText = 'width:100%;margin-top:4px'; b.textContent = 'Not listed? Add it with my photo';
+  b.onclick = () => {
+    const name = $('pName').value.trim() || 'Unknown card', n = $('pNum').value.trim();
+    const p = prompt('Price to track in USD (optional)', ''); const price = p && !isNaN(parseFloat(p)) ? parseFloat(p) : null;
+    const all = store.get();
+    all.push({id: 'custom-' + Date.now(), lang, name, set: 'Added by me' + (n ? ' · #' + n : ''), image: '', photo: lastPhoto,
+              qty: 1, price, cur: price != null ? 'USD' : null, manual: price != null});
+    store.set(all); updateCount(); toast('Added ' + name + ' ✓'); closePanel();
+  };
+  $('pList').appendChild(b);
+}
+function editPrice(i){
+  const arr = store.get(), c = arr[i]; if (!c) return;
+  const v = prompt('Price for ' + c.name + ' (USD). Leave empty to clear.', c.price != null ? c.price : '');
+  if (v === null) return;
+  const n = parseFloat(v);
+  if (isNaN(n)){ c.price = null; c.cur = null; c.manual = false; } else { c.price = n; c.cur = 'USD'; c.manual = true; }
+  store.set(arr); renderColl();
+}
+
+/* tiny colour-layout fingerprint of a card picture, used to tell candidates apart by look */
+function featOf(src, w, h){
+  const m = .06, q = 'high';
+  const a = document.createElement('canvas'); a.width = 48; a.height = 64;
+  const ax = a.getContext('2d'); ax.imageSmoothingQuality = q;
+  ax.drawImage(src, w * m, h * m, w * (1 - 2*m), h * (1 - 2*m), 0, 0, 48, 64);
+  const b = document.createElement('canvas'); b.width = 6; b.height = 8;
+  const bx = b.getContext('2d'); bx.imageSmoothingQuality = q; bx.drawImage(a, 0, 0, 6, 8);
+  const d = bx.getImageData(0, 0, 6, 8).data, v = [];
+  for (let i = 0; i < d.length; i += 4) v.push(d[i], d[i+1], d[i+2]);
+  const mean = [0, 0, 0], n = v.length / 3;
+  for (let i = 0; i < v.length; i += 3) for (let k = 0; k < 3; k++) mean[k] += v[i+k] / n;
+  let sd = 0;
+  for (let i = 0; i < v.length; i += 3) for (let k = 0; k < 3; k++){ v[i+k] -= mean[k]; sd += v[i+k] * v[i+k]; }
+  sd = Math.sqrt(sd / v.length) || 1;
+  return v.map(x => x / sd);
+}
+const featDist = (a, b) => Math.sqrt(a.reduce((s, x, i) => s + (x - b[i]) ** 2, 0) / a.length);
+const loadImg = url => new Promise(r => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => r(i); i.onerror = () => r(null); i.src = url; });
+
+async function identify(name, num, total, feat){
+  $('pList').innerHTML = ''; setP('Searching…');
+  const out = [], seen = new Set();
+  const add = (c, viaNum) => { if (!c || seen.has(c.id)) return; seen.add(c.id); out.push({c, viaNum, score: name ? sim(name, c.name) : 0}); };
+  try {
+    if (num && total) (await byNumber(num, total)).forEach(c => add(c, true));
+    const bestNow = out.length ? Math.max(...out.map(o => o.score)) : 0;
+    if (name && (!out.length || bestNow < 0.5)){
+      let r = await searchName(name);
+      if (num){ const f = r.filter(c => String(c.localId).replace(/^0+/, '') === num); if (f.length) r = f; }
+      r.slice(0, 80).forEach(c => add(c, false));
+    }
+  } catch (e){ setP('Search failed: ' + e.message); return; }
+  out.forEach(o => o.rank = o.score * 0.5 + (o.viaNum ? 0.25 : 0));
+  out.sort((a, b) => b.rank - a.rank);
+
+  /* compare how each candidate LOOKS to your photo (skipped quietly if the images are not readable) */
+  if (feat && out.length > 1){
+    const sub = out.slice(0, 24);
+    await Promise.all(sub.map(async o => {
+      if (!o.c.image) return;
+      const img = await loadImg(imgUrl(o.c)); if (!img) return;
+      try { o.dist = featDist(feat, featOf(img, img.naturalWidth, img.naturalHeight)); } catch {}
+    }));
+    const ds = sub.filter(o => o.dist != null).map(o => o.dist);
+    if (ds.length > 1){
+      const mn = Math.min(...ds), mx = Math.max(...ds);
+      sub.forEach(o => { if (o.dist != null) o.vis = mx > mn ? 1 - (o.dist - mn) / (mx - mn) : 0.5; });
+      out.forEach(o => o.rank = o.score * 0.5 + (o.viaNum ? 0.25 : 0) + (o.vis || 0) * 0.35);
+      out.sort((a, b) => b.rank - a.rank);
+    }
+  }
+
+  if (!out.length){
+    setP((name || num ? 'No match. Fix the name or number above and tap Search.'
+                      : "Couldn't read this card. Lay it flat, add light, fill the frame, or type the name above.")
+         + (!num && lastRaw ? ` (number strip read: "${lastRaw}")` : ''));
+    appendCustom();
+    return;
+  }
+  setP(out.length === 1 ? 'Found it. Tap to confirm.'
+       : num && total ? 'Matched by card number. Tap yours (closest look is first).'
+       : 'Tap your card. Wrong? Edit above and search again.');
+  out.slice(0, 20).forEach((o, i) => $('pList').appendChild(
+    rowEl(o, i === 0 && (o.score >= 0.7 || (o.viaNum && (out.length === 1 || (o.vis || 0) >= 0.85))))));
+  appendCustom();
+}
+function rowEl(o, best){
+  const c = o.c, d = document.createElement('div'); d.className = 'res' + (best ? ' best' : '');
+  const pr = c.pricing ? extractPrice(c) : null;
+  d.innerHTML = '<img alt="">' +
+    `<div class="m"><div class="n"></div><div class="s"></div></div>` + (pr && pr.price != null ? `<div class="p">${money(pr.price, pr.cur)}</div>` : '');
+  setImg(d.querySelector('img'), imgUrl(c), null);
+  d.querySelector('.n').textContent = c.name;
+  if (best){ const b = document.createElement('span'); b.className = 'badge'; b.textContent = 'BEST MATCH'; d.querySelector('.n').appendChild(b); }
+  d.querySelector('.s').textContent = `${(c.set && c.set.name) || ''}${c.set ? ' · ' : ''}#${c.localId}`;
+  d.onclick = () => showSheet(c);
+  return d;
+}
+
+/* ================= card sheet ================= */
+async function showSheet(c){
+  try {
+    if (!c.set || !c.pricing) c = await jget(`/${lang}/cards/${encodeURIComponent(c.id)}`);
+  } catch { toast('Could not load that card'); return; }
+  const { price, cur } = extractPrice(c);
+  current = {id: c.id, lang, name: c.name, set: (c.set && c.set.name) || '', image: imgUrl(c), photo: (!c.image || lang === 'ja') ? lastPhoto : null, qty: 1, price, cur};
+  $('sImgWrap').innerHTML = '<img alt="">'; setImg($('sImgWrap').firstChild, imgUrl(c, 'high'), lastPhoto);
+  $('sName').textContent = c.name;
+  $('sSet').textContent = `${current.set} · #${c.localId}${c.rarity ? ' · ' + c.rarity : ''}`;
+  $('sPrice').textContent = money(price, cur);
+  $('sNote').textContent = price == null ? 'No price data for this card in this source.' : (cur === 'USD' ? 'TCGplayer market price' : 'Cardmarket trend price (EUR)');
+  $('sheet').classList.add('open');
+}
+$('sCancel').onclick = () => $('sheet').classList.remove('open');
+$('sAdd').onclick = () => {
+  if (!current) return;
+  const all = store.get(), ex = all.find(c => c.id === current.id && c.lang === current.lang);
+  if (ex){ ex.qty += 1; if (!ex.manual){ ex.price = current.price; ex.cur = current.cur; } if (!ex.photo && current.photo) ex.photo = current.photo; } else all.push(current);
+  store.set(all); updateCount();
+  $('sheet').classList.remove('open'); toast('Added ' + current.name + ' ✓');
+  closePanel();
+};
+
+/* ================= collection ================= */
+function updateCount(){
+  const n = store.get().reduce((s, c) => s + c.qty, 0);
+  $('cnt').textContent = n; $('cnt').classList.toggle('hide', !n);
+}
+function renderColl(){
+  const all = store.get(), totals = {};
+  all.forEach(c => { if (c.price != null) totals[c.cur] = (totals[c.cur] || 0) + c.price * c.qty; });
+  const count = all.reduce((n, c) => n + c.qty, 0);
+  const val = Object.keys(totals).length ? Object.entries(totals).map(([cur, v]) => money(v, cur)).join(' + ') : '$0.00';
+  $('total').innerHTML = `<div class="lbl">Collection value</div><div class="val">${val}</div><div class="sub">${count} card${count === 1 ? '' : 's'} · ${all.length} unique</div>`;
+  const list = $('list'); list.innerHTML = '';
+  if (!all.length){ list.innerHTML = '<div class="empty">Your binder is empty.<br>Scan your first card!</div>'; return; }
+  all.forEach((c, i) => {
+    const d = document.createElement('div'); d.className = 'li';
+    d.innerHTML = `<img alt="">
+      <div class="m"><div class="n"></div><div class="s"></div><div class="p">${money(c.price, c.cur)}</div></div>
+      <div class="qty"><button data-d="-1">−</button><span>${c.qty}</span><button data-d="1">+</button></div>`;
+    d.querySelector('.n').textContent = c.name;
+    d.querySelector('.s').textContent = `${c.set} · ${c.lang.toUpperCase()}`;
+    setImg(d.querySelector('img'), c.image, c.photo);
+    d.querySelector('.p').onclick = () => editPrice(i);
+    d.querySelectorAll('.qty button').forEach(b => b.onclick = () => {
+      const arr = store.get(); arr[i].qty += +b.dataset.d;
+      if (arr[i].qty <= 0) arr.splice(i, 1);
+      store.set(arr); updateCount(); renderColl();
+    });
+    list.appendChild(d);
+  });
+}
+$('refreshBtn').onclick = async () => {
+  const all = store.get(); let n = 0;
+  for (const c of all){
+    $('collStatus').textContent = `Refreshing prices ${++n}/${all.length}…`;
+    if (c.manual || String(c.id).startsWith('custom-')) continue;
+    try { const card = await jget(`/${c.lang}/cards/${encodeURIComponent(c.id)}`); const p = extractPrice(card); c.price = p.price; c.cur = p.cur; } catch {}
+  }
+  store.set(all); $('collStatus').textContent = 'Prices updated.'; renderColl();
+};
+$('exportBtn').onclick = async () => {
+  const rows = [['id','lang','name','set','qty','price','currency'],
+    ...store.get().map(c => [c.id, c.lang, c.name, c.set, c.qty, c.price ?? '', c.cur ?? ''])];
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+  try { await navigator.clipboard.writeText(csv); $('collStatus').textContent = 'CSV copied. Paste it into Notes or a spreadsheet.'; }
+  catch { $('collStatus').textContent = 'Copy failed on this browser.'; }
+};
+
+/* ================= boot ================= */
+updateCount(); renderColl(); startCam();
+window.addEventListener('load', () => {
+  if (typeof Tesseract === 'undefined'){ $('hintTxt').textContent = 'Scanner failed to load. Use search.'; return; }
+  getWorker('en').then(() => { $('hintTxt').textContent = 'Fit the card inside the frame'; })
+    .catch(() => { $('hintTxt').textContent = 'Scanner failed to load. Use search.'; });
+});
+</script>
+</body>
+</html>
